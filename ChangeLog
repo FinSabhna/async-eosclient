@@ -1,6 +1,7 @@
 CHANGES
 =======
 
+* Device queries
 * Add token handling and session caching
 * Initial boilerplating
 * Initial commit

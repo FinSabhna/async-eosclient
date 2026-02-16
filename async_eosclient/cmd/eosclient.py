@@ -38,7 +38,9 @@ class EOSCloudShell(object):
 
     def __init__(self):
         self.commands = {'GET-TOKENS': self.get_tokens,
-                         'REVOKE-TOKENS': self.revoke_tokens}
+                         'REVOKE-TOKENS': self.revoke_tokens,
+                         'GET-DEVICES': self.get_devices,
+                         'GET-STATE': self.get_state}
 
     def get_parser(self):
         parser = argparse.ArgumentParser(
@@ -98,7 +100,10 @@ class EOSCloudShell(object):
                             print('We can proceed with cache')
                         return True
             except Exception as e:
-                print(e)
+                if options.debug:
+                    print(e)
+                else:
+                    pass
         if (not options.api_user or (not options.api_password and
                                      not options.api_token)):
             return False
@@ -110,7 +115,7 @@ class EOSCloudShell(object):
         tokens = await api.get_tokens()
         pp = pprint.PrettyPrinter(width=75,
                                   underscore_numbers=True)
-        pp.pprint(args)
+        print("Here's your tokens")
         pp.pprint(tokens)
 
     async def revoke_tokens(self, api, args):
@@ -119,6 +124,20 @@ class EOSCloudShell(object):
             print("Tokens revoked")
         else:
             print("Seems like we had no token to revoke")
+
+    async def get_devices(self, api, args):
+        resp = await api.get_devices()
+        pp = pprint.PrettyPrinter(width=75,
+                                  underscore_numbers=True)
+        print("We got the following device list from EOSCloud")
+        pp.pprint(resp)
+
+    async def get_state(self, api, args):
+        resp = await api.get_device_state(args[0])
+        pp = pprint.PrettyPrinter(width=75,
+                                  underscore_numbers=True)
+        print("We got the following state report")
+        pp.pprint(resp)
 
     async def main(self, argv):
         parser = self.get_parser()

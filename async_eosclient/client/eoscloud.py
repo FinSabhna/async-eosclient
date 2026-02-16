@@ -17,7 +17,7 @@
 Async python API to interact with eos-cloud.de.
 """
 
-import asyncio # noqa
+import asyncio
 import copy
 import datetime
 import json
@@ -52,11 +52,15 @@ class EOSCloudAPI():
             self.tokens['refreshToken'] = api_refresh_token
         self.endpoints_uri = api_endpoints
         self.rest_base_url = None
+        self.rest_device_url = None
         self.endpoints = None
         self.session_caching = session_caching
         self.scache_file = scache_file
         self.pp = pprint.PrettyPrinter(width=75,
                                        underscore_numbers=True)
+        self.auth_headers = lambda: {**HEADERS,
+                                     'Authorization':
+                                     f"Bearer {self.tokens.get('idToken')}"}
 
     def _read_session_cache(self):
         if os.access(self.scache_file, os.R_OK):
@@ -67,6 +71,7 @@ class EOSCloudAPI():
                 self.user = copy.copy(scache['user'])
                 self.endpoints = copy.deepcopy(scache['endpoints'])
                 self.rest_base_url = copy.copy(scache['rest_base_url'])
+                self.rest_device_url = copy.copy(scache['rest_device_url'])
                 self.endpoints_uri = copy.copy(scache['endpoints_uri'])
                 self.tokens = copy.deepcopy(scache['tokens'])
                 if type(self.tokens.get('expires_at')) == str:
@@ -85,6 +90,7 @@ class EOSCloudAPI():
             scache['user'] = copy.copy(self.user)
             scache['endpoints'] = copy.deepcopy(self.endpoints)
             scache['rest_base_url'] = copy.copy(self.rest_base_url)
+            scache['rest_device_url'] = copy.copy(self.rest_device_url)
             scache['endpoints_uri'] = copy.copy(self.endpoints_uri)
             scache['tokens'] = copy.deepcopy(self.tokens)
             if scache['tokens'].get("expires_at"):
@@ -110,12 +116,16 @@ class EOSCloudAPI():
                     self.pp.pprint(self.endpoints)
                 self.rest_base_url = self.endpoints[
                     'RestApi']['generics']['https']
+                self.rest_device_url = self.endpoints[
+                    'RestApi']['device']['https']
 
     async def _get_tokens(self):
         if self.session_caching and not self.tokens:
             self._read_session_cache()
         if not self.rest_base_url:
             await self._get_endpoints()
+        if self.valid_tokens():
+            return
         if not self.valid_tokens() and self.tokens.get('refreshToken'):
             if VERBOSE:
                 print('No valid tokens, refreshing')
@@ -140,7 +150,7 @@ class EOSCloudAPI():
                             self.tokens['expires_at'] = now + td
                             continue
                         self.tokens[k] = v
-        elif not self.valid_tokens():
+        else:
             async with aiohttp.ClientSession() as session:
                 auth = f"{self.rest_base_url}/auth/token"
                 req_data = {'username': self.user,
@@ -149,7 +159,7 @@ class EOSCloudAPI():
                                         json=req_data,
                                         headers=HEADERS) as resp:
                     if DEBUG or VERBOSE:
-                        print(f"POST auth/refresh status: {resp.status}")
+                        print(f"POST auth/token status: {resp.status}")
                     tokens = await resp.json()
                     await asyncio.sleep(0)
                     if DEBUG:
@@ -192,7 +202,8 @@ class EOSCloudAPI():
                         self.pp.pprint(resp)
                     if resp.get('success'):
                         self.tokens = {}
-                        self._write_session_cache()
+                        if os.access(self.scache_file, os.W_OK):
+                            os.remove(self.scache_file)
                     return resp
         return {}
 
@@ -200,3 +211,45 @@ class EOSCloudAPI():
         await self._get_tokens()
         await asyncio.sleep(0)
         return self.tokens
+
+    async def get_devices(self):
+        if not self.valid_tokens():
+            await self._get_tokens()
+            await asyncio.sleep(0)
+        async with aiohttp.ClientSession() as session:
+            get_devices = f"{self.rest_device_url}/devices"
+            params = {'MaxResults': 10}
+            async with session.get(get_devices,
+                                   params=params,
+                                   headers=self.auth_headers()) as resp:
+                if DEBUG or VERBOSE:
+                    print(f"GET devices status: {resp.status}")
+                resp = await resp.json()
+                await asyncio.sleep(0)
+                if DEBUG:
+                    print("EOSCloudAPI: get_devices - success")
+                    self.pp.pprint(resp)
+                return resp
+
+    async def get_device_state(self, dev_id, sub_id=None, cab_name=None):
+        if not self.valid_tokens():
+            await self._get_tokens()
+            await asyncio.sleep(0)
+        async with aiohttp.ClientSession() as session:
+            get_state = f"{self.rest_device_url}/devices/state"
+            params = {'deviceId': dev_id}
+            if sub_id:
+                params['subId'] = sub_id
+            if cab_name:
+                params['cabinName'] = cab_name
+            async with session.get(get_state,
+                                   params=params,
+                                   headers=self.auth_headers()) as resp:
+                if DEBUG or VERBOSE:
+                    print(f"GET state status: {resp.status}")
+                resp = await resp.json()
+                await asyncio.sleep(0)
+                if DEBUG:
+                    print("EOSCloudAPI: get_device_state - success")
+                    self.pp.pprint(resp)
+                return resp
