@@ -1,0 +1,3 @@
+oslo-utils
+aiohttp
+pbr>=6.1.1

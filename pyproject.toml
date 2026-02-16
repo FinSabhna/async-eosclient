@@ -1,0 +1,40 @@
+[build-system]
+requires = ["pbr>=6.1.1"]
+build-backend = "pbr.build"
+
+[project]
+name = "async-eosclient"
+dynamic = ["version"]
+# summary = "Asynchronous client to interact with eos-cloud.de"
+authors = [
+    {'name' = "Erno Kuvaja", 'email' = "jokke@ilujo.net"},
+]
+description = "Python client for interacting with connected EOS Sauna devices"
+# long_description_content_type = "text/markdown"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: System :: Monitoring",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+    "Source Code" = "https://github.com/FinSabhna/async-eosclient"
+    "Bug Tracker" = "https://github.com/FinSabhna/async-eosclient/issues"
+
+[project.scripts]
+    eosclient = "async_eosclient.cmd.eosclient:main"
+
+[tool.setuptools]
+packages = [
+    "async_eosclient"
+]
